@@ -11,8 +11,8 @@ Welcome to the ASIC-AHB-lite-bus wiki!
 * The required slave is selected by defining a set of base address for each slave. 
 * The master starts a transfer by driving the address and control signals. These signals provide information about the address, direction, and width of the transfer.
 
-* The rtl consists of:
- * Chip_core: it is the top class that used to insatiate all the classes. It selects the output by oring all the outputs from all the slaves 
+* The RTL consists of:
+ * Chip_core: it is the top class that used to instantiate all the classes. It selects the output by oring all the outputs from all the slaves 
  * UART: responsible for sending data.
  * SRAM: 
  * GPCFG: configuration register. It contains 16 defined registers. One of these is used to control the operation of SRAM signals.
@@ -30,5 +30,15 @@ Welcome to the ASIC-AHB-lite-bus wiki!
 
 
 ### process of adding a new slave 
+ 1. create a new module that acts as an interface for the new slave.
+  * it gets instantiated at the Chip_Core
+  * This interface takes as in input the AHB-lite bus signals
+  * the interface must contain a parameter of the base address of the slave. The base address is used to identify the requested slave
+  * Write an always block that used to identify a a valid transaction 
+  * In this class it set the write and read enables
+  * Add a block that is used to read the data send from the slave and connected it to the bus 
+ 2. open the Chip_Core module 
+  * Add the read, response, ready signals in the chip_core. The read data of the new slave must be added to the OR gate. the same as well for the ready and response signals.
+  * insatiate the module of the new slave (interface) in the chip_core module.
  
 
