@@ -1,33 +1,28 @@
-Welcome to the ASIC-AHB-lite-bus wiki!
 
 # Table of contents 
-1. [basic concepts and blocks of RTL](#concepts-and-blocks)
-2. [conventions of RTL](#conventions)
-3. [what is the process to add a new slave](#process-of-adding-a-new-slave)
+1. [AHB-lite protocol](#about-AHB--lite-protocol)
+2. [Operation](#Operation)
+3. [Basic implemented modules](#Basic-modules)
+4. [The process of adding a new slave](#process-of-adding-a-new-slave)
 
-### concepts and blocks 
-* It is a bus interface that supports a single bus master and provides high-bandwidth operation.
-* The bus interconnect logic consists of one address decoder and a slave -to-master OR gate.
-* The required slave is selected by defining a set of base address for each slave. 
-* The master starts a transfer by driving the address and control signals. These signals provide information about the address, direction, and width of the transfer.
+### about AHB-lite protocol
+* The demands of high-performance synthesizable designs are addressed by the AHB-Lite. It is a bus interface that allows for high-bandwidth operation and supports a single bus master. Originally in the AHB-lite protocol is uses a slave-to-master multiplexor and one address decoder to make up the bus interconnect logic. The multiplexor sends the corresponding slave output data back to the master while the decoder keeps track of the address from the master to select the proper slave. In our code we modified the implementation of the AHB-lite bus protocol by using slave-to-master OR gates instead of multiplexer to route output data back to the master. Instead of adding a decoder module in the implementation, we have identified each slave by a base address that uniquely specify the required slave.   
 
+### Operation
+* The operation of the protocol starts by driving the address and control signals to initiate a transfer by the master. These signals give information about the transfer's address, direction, and width. The write data bus moves data from the master to a slave, and the read data bus moves
+data from a slave to the master. Every transfer consists of address phase(one address and control cycle) and data phase(one or more cycles of data).
+All slaves must be able to sample the address during this time because a slave cannot request that the address phase be prolonged. However, a slave can use HREADY to ask the master to extend the data phase. When LOW, this signal introduces wait states into the transfer, giving the slave more time to supply or sample data. At the end of each transfer the slave uses HRESP to report whether a transfer was successful(when signal is LOW) or unsuccessful(when signal is HIGH). All unselected slaves must sent zero output data to the OR gates for the RTL to work properly. The read and write operation is identifies by HWRITE signal, when it is High indicates a write operation while when it is low indicates a read operation.
+
+### Basic modules
 * The RTL consists of:
- * Chip_core: it is the top class that used to instantiate all the classes. It selects the output by oring all the outputs from all the slaves 
- * UART: responsible for sending data.
- * SRAM: 
- * GPCFG: configuration register. It contains 16 defined registers. One of these is used to control the operation of SRAM signals.
+   * Chip_core: It is the top module. This module is responsible for instantiating all the other modules and it is responsible for selecting the output data by ORing all the output data from all the salves. As we mentioned earlier all the unselected salves must sent zeros if not selected for the operation to work properly.   
+   * UART: This module is mainly responsible for sending and receiving data. It sits as master on the bus matrix.
+   * SRAM: It is a single port RAM. Its size is 32x8192. In the module is can either instantiate a FPGA synthesis design or an ASIC design.
+   * GPCFG :General configuration register. It contains of 256 defined registers but only 16 of them are defined. It can be used to control some of the operation of the other salves by sending control signals directly to them. For example, one of these control registers is used to control the operation of SRAM signals.
 
 * verifictaion testbench consists of:
- * chip_core_tasks: It contains the task for writing and reading data from and to UART.
- * chip_core_tb: It is used to test the overall operation of the bus.
-
-### conventions 
-* write data moves from the master to the slave and the read data moves from the slave to the master. 
-* Each slave must sent zeros as an output data if not selected.
-* hwrite signal when it is high indicates a write signal, when low indicates a read signal.
-* hready signal when high indicate 
-* hresp signal when high indicates that the transfer status is ERROR, when low indicates that the transfer status is OKAY.
-
+  * chip_core_tasks: It contains a set of tasks for writing and reading data from and to UART. These tasks can write or read data from 32 bits up to 2048 bits.
+  * chip_core_tb: This module is responsible for testing the overall operation of the bus by testing each slave separately with write and read operation.
 
 ### process of adding a new slave 
  1. create a new module that acts as an interface for the new slave.
