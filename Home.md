@@ -26,10 +26,13 @@ All slaves must be able to sample the address during this time because a slave c
 
 ### process of adding a new slave 
  1. create a new module that acts as an interface for the new slave.
-  * it gets instantiated at the Chip_Core
-  * This interface takes as in input the AHB-lite bus signals
-  * the interface must contain a parameter of the base address of the slave. The base address is used to identify the requested slave
-  * Write an always block that used to identify a a valid transaction 
+    1. This module gets instantiated at the Chip_Core
+    2. This module takes as in input the AHB-lite master port signals and the input from the configuration register if needed.
+    3. It declares the base address parameter of the slave. The base address is unique for each slave.
+    4. Add "Identify valid transaction" block. This block indicates if this is the selcted slave and if the operation is read or write.
+       >` assign valid_trans  = hready & hsel & (haddr[31:24]== BASE_ADDR);`
+         >`assign valid_wr = hready & hsel & (haddr[31:24]== BASE_ADDR) &  hwrite & ~dec_err;`
+          >`assign valid_rd = hready & hsel & (haddr[31:24]== BASE_ADDR) & ~hwrite & ~dec_err;`
   * In this class it set the write and read enables
   * Add a block that is used to read the data send from the slave and connected it to the bus 
  2. open the Chip_Core module 
