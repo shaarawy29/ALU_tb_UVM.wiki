@@ -1,42 +1,39 @@
+# How to add a new slave 
 
-# Table of contents 
-1. [AHB-lite protocol](#about-AHB--lite-protocol)
-2. [Operation](#Operation)
-3. [Basic implemented modules](#Basic-modules)
-4. [The process of adding a new slave](#process-of-adding-a-new-slave)
+ 1. Create a new module that acts as an interface for the new slave:
+    1. Instantiate this module at the Chip_Core level.
+    2. The module should take the AHB-lite master port signals as input, as well as any necessary inputs from the configuration register.
+    3. Declare the base address parameter of the slave. Each slave has a unique base address.
+    4. Add an "Identify valid transaction" block. This block indicates whether the slave has been selected and if the operation is read or write.<br />
+      ` assign valid_trans  = hready & hsel & (haddr[31:24]== BASE_ADDR);`<br />
+      ` assign valid_wr = hready & hsel & (haddr[31:24]== BASE_ADDR) &  hwrite & ~dec_err;`<br />
+      `assign valid_rd = hready & hsel & (haddr[31:24]== BASE_ADDR) & ~hwrite & ~dec_err;`<br />
+    5. Add a "Get read data" block. This block is used to place read data on the bus to be sent to the Chip_Core for selection to output.
+    6. Add a "Generate hresp and hready" block. This block is used to set the `hresp` and `hready `signals, indicating whether the transfer was successful and whether the slave is ready for more data. <br />
+```verilog
+assign dec_err = 1'b0;
+always @ (posedge hclk or negedge hresetn) begin
+   if (hresetn == 1'b0) begin
+    hready <= 1'b1;
+    hresp  <= 1'b0;
+    end
+   else if (dec_err == 1'b1) begin
+    hready <= 1'b0;
+    hresp  <= 1'b1;
+   end
+   else begin
+    hready <= 1'b1;
+    hresp  <= ~hready;
+ end
+end
+```
 
-### about AHB-lite protocol
-* The demands of high-performance synthesizable designs are addressed by the AHB-Lite. It is a bus interface that allows for high-bandwidth operation and supports a single bus master. Originally in the AHB-lite protocol is uses a slave-to-master multiplexor and one address decoder to make up the bus interconnect logic. The multiplexor sends the corresponding slave output data back to the master while the decoder keeps track of the address from the master to select the proper slave. In our code we modified the implementation of the AHB-lite bus protocol by using slave-to-master OR gates instead of multiplexer to route output data back to the master. Instead of adding a decoder module in the implementation, we have identified each slave by a base address that uniquely specify the required slave.   
-
-### Operation
-* The operation of the protocol starts by driving the address and control signals to initiate a transfer by the master. These signals give information about the transfer's address, direction, and width. The write data bus moves data from the master to a slave, and the read data bus moves
-data from a slave to the master. Every transfer consists of address phase(one address and control cycle) and data phase(one or more cycles of data).
-All slaves must be able to sample the address during this time because a slave cannot request that the address phase be prolonged. However, a slave can use HREADY to ask the master to extend the data phase. When LOW, this signal introduces wait states into the transfer, giving the slave more time to supply or sample data. At the end of each transfer the slave uses HRESP to report whether a transfer was successful(when signal is LOW) or unsuccessful(when signal is HIGH). All unselected slaves must sent zero output data to the OR gates for the RTL to work properly. The read and write operation is identifies by HWRITE signal, when it is High indicates a write operation while when it is low indicates a read operation.
-
-### Basic modules
-* The RTL consists of:
-   * Chip_core: It is the top module. This module is responsible for instantiating all the other modules and it is responsible for selecting the output data by ORing all the output data from all the salves. As we mentioned earlier all the unselected salves must sent zeros if not selected for the operation to work properly.   
-   * UART: This module is mainly responsible for sending and receiving data. It sits as master on the bus matrix.
-   * SRAM: It is a single port RAM. Its size is 32x8192. In the module is can either instantiate a FPGA synthesis design or an ASIC design.
-   * GPCFG :General configuration register. It contains of 256 defined registers but only 16 of them are defined. It can be used to control some of the operation of the other salves by sending control signals directly to them. For example, one of these control registers is used to control the operation of SRAM signals.
-
-* verifictaion testbench consists of:
-  * chip_core_tasks: It contains a set of tasks for writing and reading data from and to UART. These tasks can write or read data from 32 bits up to 2048 bits.
-  * chip_core_tb: This module is responsible for testing the overall operation of the bus by testing each slave separately with write and read operation.
-
-### process of adding a new slave 
- 1. create a new module that acts as an interface for the new slave.
-    1. This module gets instantiated at the Chip_Core
-    2. This module takes as in input the AHB-lite master port signals and the input from the configuration register if needed.
-    3. It declares the base address parameter of the slave. The base address is unique for each slave.
-    4. Add "Identify valid transaction" block. This block indicates if this is the selcted slave and if the operation is read or write.
-       >` assign valid_trans  = hready & hsel & (haddr[31:24]== BASE_ADDR);`
-         >`assign valid_wr = hready & hsel & (haddr[31:24]== BASE_ADDR) &  hwrite & ~dec_err;`
-          >`assign valid_rd = hready & hsel & (haddr[31:24]== BASE_ADDR) & ~hwrite & ~dec_err;`
-  * In this class it set the write and read enables
-  * Add a block that is used to read the data send from the slave and connected it to the bus 
- 2. open the Chip_Core module 
-  * Add the read, response, ready signals in the chip_core. The read data of the new slave must be added to the OR gate. the same as well for the ready and response signals.
-  * insatiate the module of the new slave (interface) in the chip_core module.
- 
-
+ 2. Creates another new module. This module implementation mainly depends on how many input bits does the slave want and the same goes for the output. If the number of input bits is greater than 32 bits, which is the maximum that the bus can hold, this module will be needed to collect the whole required input bits and then send it to the slave.
+    1. Takes as an input the write, read, and write data signals and the read data as an output.
+    2. It must have two blocks: one for the write operation and one for the read operation.
+    3. If necessary, this module instantiates the slave class. However, if the slave port signal already takes in the input the write and read enables and takes as input 32 bits, this class may not be needed. If the slave is not instantiated in this module, it must be instantiated in the interface module of the slave.
+ 3. Open the Chip_Core module and modify some parameters.
+    1.Add `Hready`, `Hresp`, and `Hready `signals for the new output slave in the chip_core. Add the read data of the new slave to the OR gate, and do the same for the ready and response signals.
+    2. Instantiate the interface module of the new slave in the chip_core module.
+ 4. Open the chip_core_header and add the base address value of the new slave.
+ 5. Open chip_core_tb and add test cases to test the new slave.
