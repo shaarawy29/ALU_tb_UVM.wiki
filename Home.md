@@ -1,3 +1,52 @@
+# AHB-lite protocol: Overview
+The AHB-lite protocol is a bus interface designed for high-performance synthesizable designs. It allows for high-bandwidth operation and supports a single bus master. Originally, the AHB-lite protocol used a slave-to-master multiplexer and one address decoder to make up the bus interconnect logic. The multiplexer sends the corresponding slave output data back to the master while the decoder keeps track of the address from the master to select the proper slave.
+
+However, in our implementation of the AHB-lite bus protocol, we modified this by using slave-to-master OR gates instead of a multiplexer to route output data back to the master. This simplifies the implementation and can make it more efficient. Instead of adding a decoder module in the implementation, we have identified each slave by a base address that uniquely specifies the required slave.
+
+# AHB-lite protocol: Operation
+The operation of the protocol begins with the master driving the address and control signals to initiate a transfer. These signals provide information about the transfer's address, direction, and width. The write data bus transfers data from the master to a slave, while the read data bus moves data from a slave to the master.
+
+Each transfer consists of two phases: the address phase and the data phase. The address phase includes one address and control cycle, while the data phase consists of one or more cycles of data. During the address phase, all slaves must be able to sample the address because a slave cannot request that the address phase be prolonged.
+
+However, a slave can use the HREADY signal to ask the master to extend the data phase. When the HREADY signal is LOW, this introduces wait states into the transfer, giving the slave more time to supply or sample data. At the end of each transfer, the slave uses HRESP to report whether a transfer was successful (when the signal is LOW) or unsuccessful (when the signal is HIGH).
+
+In the AHB-lite protocol, the read and write operation is identified by the HWRITE signal. When this signal is HIGH, it indicates a write operation, while when it is LOW, it indicates a read operation. It is essential that all unselected slaves send zero output data to the OR gates for the RTL to work correctly.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # How to add a new slave 
 
  1. Create a new module that acts as an interface for the new slave:
