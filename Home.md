@@ -1,9 +1,10 @@
 # AHB-lite protocol: Overview
-The AHB-lite protocol is a bus interface designed for high-performance synthesizable designs. It allows for high-bandwidth operation and supports a single bus master. Originally, the AHB-lite protocol used a slave-to-master multiplexer and one address decoder to make up the bus interconnect logic. The multiplexer sends the corresponding slave output data back to the master while the decoder keeps track of the address from the master to select the proper slave.
+The AHB-lite protocol is a bus interface designed for high-performance synthesizable designs. It allows for high-bandwidth operation and supports a single bus master. The original AHB-lite protocol used a slave-to-master multiplexer and one address decoder to make up the bus interconnect logic. The multiplexer sends the corresponding slave output data back to the master, while the decoder keeps track of the master's address to select the appropriate slave.
 
-However, in our implementation of the AHB-lite bus protocol, we modified this by using slave-to-master OR gates instead of a multiplexer to route output data back to the master. This simplifies the implementation and can make it more efficient. Instead of adding a decoder module in the implementation, we have identified each slave by a base address that uniquely specifies the required slave.
+However, in our implementation of the AHB-lite bus protocol, we modified this by using slave-to-master OR gates instead of a multiplexer to route output data back to the master. This simplifies the implementation and can make it more efficient. Rather than using a decoder module, we uniquely identify each slave by a base address.
 
 # AHB-lite protocol: Operation
+
 The operation of the protocol begins with the master driving the address and control signals to initiate a transfer. These signals provide information about the transfer's address, direction, and width. The write data bus transfers data from the master to a slave, while the read data bus moves data from a slave to the master.
 
 Each transfer consists of two phases: the address phase and the data phase. The address phase includes one address and control cycle, while the data phase consists of one or more cycles of data. During the address phase, all slaves must be able to sample the address because a slave cannot request that the address phase be prolonged.
@@ -14,6 +15,7 @@ In the AHB-lite protocol, the read and write operation is identified by the `HWR
 
 # Modules Implementation
 In this section, we will discuss the implementation of the basic modules of the AHB-lite bus protocol.
+
    * ### Chip_core Module: 
 The chip_core module is the top module of the design. It is responsible for instantiating all the other modules and for selecting the output data by ORing all the output data from all the slaves. As mentioned earlier, all the unselected slaves must send zeros if not selected for the operation to work properly.
    * ### UART Module:
@@ -22,6 +24,36 @@ The UART module is responsible for sending and receiving data. It acts as the ma
 The SRAM module is a single-port RAM. Its size is 32x8192. In the module, it can either instantiate an FPGA synthesis design or an ASIC design.
    * ### GPCFG Module:
 The GPCFG module is the general configuration register. It contains 256 defined registers, but only 16 of them are defined. It can be used to control some of the operations of the other slaves by sending control signals directly to them. For example, one of these control registers is used to control the operation of the SRAM signals.
+
+   * ### Signal Instantiation Template for Any Implemented Slave will be as Follows:
+  
+```verilog
+module ahb_lite_slave
+(
+  input         hclk,           // Clock input
+  input         hresetn,        // Active low reset input
+  input  [31:0] haddr,          // Address bus from AHB-lite master
+  input         hsel,           // Slave select signal
+  input         hwrite,         // Write signal
+  input  [31:0] hwdata,         // Write data from AHB-lite master
+  output [31:0] hrdata,         // Read data to AHB-lite master
+  output        hready,         // Slave ready signal
+  output        hresp           // Response signal indicating transfer success/failure
+);
+```
+Each signal in this template serves a specific purpose in the AHB-lite protocol:
+
+`hclk`: Clock input used to synchronize the operation of the slave with the master.<br />
+`hresetn`: Active low reset input used to reset the slave and put it in a known state.<br />
+`haddr`: Address bus from the master that provides the address of the register to be accessed.<br />
+`hsel`: Slave select signal used to indicate that the slave is selected for the current transaction.<br />
+`hwrite`: Write signal used to indicate that a write transaction is taking place.<br />
+`hwdata`: Write data from the master to be written to the register.<br />
+`hrdata`: Read data from the register to be sent back to the master.<br />
+`hready`: Slave ready signal used to indicate that the slave is ready to accept a transaction.<br />
+`hresp`: Response signal indicating whether the transaction was successful (0) or not (1).<br />
+
+These signals are used by the master and the slave to communicate and perform read/write transactions.
 
 ## Verification Testbench
    * ### Chip_core_tasks:
